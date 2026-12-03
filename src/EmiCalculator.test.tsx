@@ -173,6 +173,47 @@ describe('<EmiCalculator />', () => {
     })
   })
 
+  describe('initialValues', () => {
+    it('falls back to the default for any field that is undefined or null (used to crash)', () => {
+      render(<EmiCalculator initialValues={{ amount: undefined, rate: null as never, tenure: '7' }} />)
+
+      expect(amount()).toHaveValue('1000000')
+      expect(rate()).toHaveValue('10')
+      expect(tenure()).toHaveValue('7')
+      expect(headlineEmi()).toBeInTheDocument()
+    })
+
+    it('does not touch the defaults when no props are given, or an empty object', () => {
+      render(<EmiCalculator initialValues={{}} />)
+      expect(amount()).toHaveValue('1000000')
+      expect(unit()).toHaveValue('years')
+    })
+
+    it('coerces numbers from plain-JS callers instead of crashing', () => {
+      render(<EmiCalculator initialValues={{ amount: 500000 as unknown as string }} />)
+      expect(amount()).toHaveValue('500000')
+      expect(headlineEmi()).toHaveTextContent('₹10,624')
+    })
+
+    it('ignores an unknown unit rather than producing NaN', () => {
+      render(<EmiCalculator initialValues={{ unit: 'weeks' as never }} />)
+      expect(unit()).toHaveValue('years')
+      expect(screen.queryByText(/NaN/)).not.toBeInTheDocument()
+      expect(headlineEmi()).toHaveTextContent('₹21,247')
+    })
+
+    it('Reset returns to the cleaned starting values', async () => {
+      const user = userEvent.setup()
+      render(<EmiCalculator initialValues={{ amount: undefined, rate: '8' }} />)
+
+      await replace(rate(), '12')
+      await user.click(screen.getByRole('button', { name: 'Reset' }))
+
+      expect(rate()).toHaveValue('8')
+      expect(amount()).toHaveValue('1000000')
+    })
+  })
+
   it('exposes the results as a labelled live region', () => {
     render(<EmiCalculator />)
     const region = screen.getByRole('region', { name: 'Your EMI' })

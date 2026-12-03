@@ -13,8 +13,23 @@ export interface EmiCalculatorProps {
   initialValues?: Partial<RawInputs>
 }
 
+/**
+ * Fill gaps with defaults. A plain `{ ...DEFAULT_VALUES, ...initialValues }` is
+ * not enough: an explicit `{ amount: undefined }` would overwrite the default
+ * and crash validation. Values from plain-JS callers (a number for the amount,
+ * an unknown unit) are coerced or ignored rather than trusted.
+ */
+function withDefaults(initial: Partial<RawInputs> | undefined): RawInputs {
+  return {
+    amount: initial?.amount != null ? String(initial.amount) : DEFAULT_VALUES.amount,
+    rate: initial?.rate != null ? String(initial.rate) : DEFAULT_VALUES.rate,
+    tenure: initial?.tenure != null ? String(initial.tenure) : DEFAULT_VALUES.tenure,
+    unit: initial?.unit === 'months' || initial?.unit === 'years' ? initial.unit : DEFAULT_VALUES.unit,
+  }
+}
+
 export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
-  const startValues: RawInputs = { ...DEFAULT_VALUES, ...initialValues }
+  const startValues = withDefaults(initialValues)
 
   const [values, setValues] = useState<RawInputs>(startValues)
   // An error only appears once the user has left that field, so we never
