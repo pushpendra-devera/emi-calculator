@@ -34,7 +34,7 @@ describe('accessibility (axe-core)', () => {
 
     for (const [label, bad] of [
       ['Loan amount', '1,0,0,0'],
-      ['Interest rate (per year)', '1,5'],
+      ['Interest rate (per year)', '1,5,5'],
       ['Loan tenure', '2.5'],
     ] as const) {
       const input = screen.getByLabelText(label)

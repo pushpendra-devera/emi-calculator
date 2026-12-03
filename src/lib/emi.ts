@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Pure EMI maths. No React, no DOM, no formatting - so it can be reused as-is
  * in a React Native app or on a server.
  */
@@ -33,8 +33,10 @@ export interface EmiResult {
  * At exactly 0% the formula is 0/0, so that case is handled explicitly
  * (the loan is simply split evenly).
  *
- * Throws RangeError on nonsensical input rather than returning NaN/Infinity.
- * Callers are expected to validate first (see validate.ts); this is a backstop.
+ * Throws RangeError rather than ever returning NaN or Infinity: for
+ * nonsensical input, and also for huge but finite input whose result does not
+ * fit in a double. Callers are expected to validate first (see validate.ts,
+ * whose limits keep every result far inside that range); this is a backstop.
  */
 export function calculateEmi({ principal, annualRatePercent, months }: EmiInput): EmiResult {
   if (!(Number.isFinite(principal) && principal > 0)) {
@@ -57,6 +59,10 @@ export function calculateEmi({ principal, annualRatePercent, months }: EmiInput)
   const totalPayment = emi * months
   // Clamp: for absurdly small rates floating-point noise could yield -1e-10.
   const totalInterest = Math.max(0, totalPayment - principal)
+
+  if (!Number.isFinite(emi) || !Number.isFinite(totalPayment) || !Number.isFinite(totalInterest)) {
+    throw new RangeError('the result is too large to represent')
+  }
 
   return { emi, totalPayment, totalInterest }
 }

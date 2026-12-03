@@ -80,14 +80,30 @@ describe('validate', () => {
       expect(errorsOf(withOverrides({ amount: '12 34 abc' })).amount).toBe('Enter a valid number.')
     })
 
-    it.each(['1,5', '8,5', '0,5'])(
-      'rate "%s" is rejected with a decimal-point hint (was read as 15 / 85 / 5)',
+    // A comma in the rate is a decimal comma (some phone keyboards only offer one),
+    // never a thousands separator: "1,5" is 1.5, and must never be read as 15.
+    it.each([
+      ['1,5', 1.5],
+      ['8,5', 8.5],
+      ['0,5', 0.5],
+      ['12,25', 12.25],
+      ['8,5%', 8.5],
+      ['8,50', 8.5],
+    ])('rate "%s" is read as a decimal comma: %d', (rate, expected) => {
+      const result = validate(withOverrides({ rate }))
+      expect(result.ok && result.value.annualRatePercent).toBe(expected)
+    })
+
+    it.each(['1,000', '8,125', '1,5,5', '-1,5', ',5', '5,', '1,,5'])(
+      'rate "%s" is not a decimal comma and is rejected',
       (rate) => {
-        expect(errorsOf(withOverrides({ rate })).rate).toBe(
-          'Use a decimal point, not a comma: for example 8.5.',
-        )
+        expect(errorsOf(withOverrides({ rate })).rate).toBe('Enter a valid number.')
       },
     )
+
+    it('an amount is never read as a decimal comma', () => {
+      expect(errorsOf(withOverrides({ amount: '1,5' })).amount).toMatch(/^Check the commas/)
+    })
 
     it.each(['1,2', '1 2', '1,200'])(
       'tenure "%s" is rejected: separators are not valid in a tenure',
@@ -98,6 +114,111 @@ describe('validate', () => {
 
     it('rate with an inner space is rejected, not merged into one number', () => {
       expect(errorsOf(withOverrides({ rate: '1 0' })).rate).toBe('Enter a valid number.')
+    })
+
+    it.each(['000,001,000', '0,500', '01,000', '00,000,100', '0,0,0'])(
+      'amount "%s": a leading zero in the first group is rejected (was read as a number)',
+      (amount) => {
+        expect(errorsOf(withOverrides({ amount })).amount).toMatch(/^Check the commas/)
+      },
+    )
+
+    it.each(['1000 50', '1 ,000', '10 0,000', '1 5'])(
+      'amount "%s": a stray space gets the separators message, not "valid number"',
+      (amount) => {
+        expect(errorsOf(withOverrides({ amount })).amount).toMatch(/^Check the commas and spaces/)
+      },
+    )
+
+    it('amount "1.000.000" (dots as thousands separators) says to use commas', () => {
+      expect(errorsOf(withOverrides({ amount: '1.000.000' })).amount).toBe(
+        'Use commas, not dots, to group digits: for example 1,000,000.',
+      )
+      // ...but a plain decimal is untouched by that hint.
+      expect(validate(withOverrides({ amount: '1000.50' })).ok).toBe(true)
+    })
+  })
+
+  describe('invisible characters and negative zero', () => {
+    const ok = (o: Partial<RawInputs>) => {
+      const r = validate(withOverrides(o))
+      return r.ok ? r.value : null
+    }
+
+    it.each([
+      ['zero-width space', '1​000'],
+      ['zero-width joiner', '1‍000'],
+      ['left-to-right mark', '‎1000'],
+      ['right-to-left mark', '1000‏'],
+      ['byte-order mark', '﻿1000'],
+      ['bidi isolate', '⁦1000⁩'],
+    ])('amount with a %s is read as 1000', (_name, amount) => {
+      expect(ok({ amount })?.principal).toBe(1000)
+    })
+
+    it('an invisible character inside the rate is ignored too', () => {
+      expect(ok({ rate: '1‎0' })?.annualRatePercent).toBe(10)
+    })
+
+    it.each(['-0', '-0.00', '-.0'])('rate "%s" is rejected as negative, not accepted as 0%%', (rate) => {
+      expect(errorsOf(withOverrides({ rate })).rate).toMatch(/^Interest rate must be between/)
+    })
+
+    it('tenure "-0" is rejected', () => {
+      expect(errorsOf(withOverrides({ tenure: '-0' })).tenure).toMatch(/^Tenure must be between/)
+    })
+
+    it('a plain "0" rate is still fine', () => {
+      expect(ok({ rate: '0' })?.annualRatePercent).toBe(0)
+      expect(ok({ rate: '0.00' })?.annualRatePercent).toBe(0)
+    })
+  })
+
+  describe('whole-number tenure is judged from the digits, not the parsed double', () => {
+    it.each([
+      ['0.9999999999999999999', 'years'], // parses to exactly 1
+      ['30.0000000000000001', 'years'], // parses to exactly 30
+      ['360.00000000000001', 'months'], // parses to exactly 360
+      ['5.0000000000000001', 'years'],
+    ] as const)('tenure "%s" %s is rejected as fractional', (tenure, unit) => {
+      expect(errorsOf(withOverrides({ tenure, unit })).tenure).toMatch(/^Tenure must be a whole number/)
+    })
+
+    it.each(['5.0', '5.', '5.000', '30.0000'])(
+      'tenure "%s" (only zeros after the point) is accepted',
+      (tenure) => {
+        expect(validate(withOverrides({ tenure })).ok).toBe(true)
+      },
+    )
+  })
+
+  describe('long input does not freeze the page', () => {
+    // The old number pattern was quadratic: 100,000 digits then a letter took ~14 s.
+    // The limit is generous (the fixed code takes about a millisecond) so a slow
+    // CI machine cannot flake it, yet it still fails by orders of magnitude if the
+    // backtracking comes back.
+    const budgetMs = 250
+    const time = (raw: Partial<RawInputs>) => {
+      const start = performance.now()
+      validate(withOverrides(raw))
+      return performance.now() - start
+    }
+
+    it.each([
+      ['plain digits then a letter', '1'.repeat(100_000) + 'x'],
+      ['digits with a decimal point then a letter', '1'.repeat(50_000) + '.' + '1'.repeat(50_000) + 'x'],
+      ['Indian groups then a letter', '1' + ',00'.repeat(50_000) + 'x'],
+      ['Western groups then a letter', '1' + ',000'.repeat(40_000) + 'x'],
+      ['many separators', ', '.repeat(60_000)],
+      ['many minus signs', '-'.repeat(100_000)],
+    ])('amount: %s', (_name, amount) => {
+      expect(time({ amount })).toBeLessThan(budgetMs)
+    })
+
+    it('rate and tenure: a long digit run then a letter', () => {
+      const long = '1'.repeat(100_000) + 'x'
+      expect(time({ rate: long })).toBeLessThan(budgetMs)
+      expect(time({ tenure: long })).toBeLessThan(budgetMs)
     })
   })
 

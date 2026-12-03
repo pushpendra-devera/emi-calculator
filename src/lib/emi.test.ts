@@ -79,6 +79,9 @@ describe('calculateEmi', () => {
       { principal: 1000, annualRatePercent: Infinity, months: 12 },
       { principal: 1000, annualRatePercent: 10, months: 0 },
       { principal: 1000, annualRatePercent: 10, months: 6.5 },
+      // Finite inputs whose *result* overflows a double must throw too, not return Infinity.
+      { principal: 1.7e308, annualRatePercent: 40, months: 12 },
+      { principal: 1e308, annualRatePercent: 1e300, months: 2 },
     ])('%o', (input) => {
       expect(() => calculateEmi(input)).toThrow(RangeError)
     })
