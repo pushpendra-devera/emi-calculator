@@ -48,6 +48,51 @@ describe('validate', () => {
     })
   })
 
+  describe('commas, spaces and grouping (a comma must never be silently dropped)', () => {
+    const AMOUNT_VALUE = (amount: string) => {
+      const result = validate(withOverrides({ amount }))
+      return result.ok ? result.value.principal : null
+    }
+
+    it.each([
+      ['10,00,000', 1_000_000], // Indian
+      ['1,000,000', 1_000_000], // Western
+      ['12,34,567', 1_234_567],
+      ['1,000', 1000],
+      ['10,00,00,000', 100_000_000],
+      ['1,000.50', 1000.5],
+      ['-1,000', null], // well-formed, but below the minimum
+      ['10 00 000', 1_000_000], // spaces as separators
+      ['10 00 000', 1_000_000], // non-breaking spaces, as copied from formatted text
+    ])('amount "%s" is well-formed', (amount, expected) => {
+      expect(AMOUNT_VALUE(amount)).toBe(expected)
+    })
+
+    it.each(['1,0,0,0', '1,00,0', '1,00', '100,00,000', '1,000,00,000', '1,,000', ',100', '1,000,', '1 5'])(
+      'amount "%s" is rejected with a message about the commas, not misread',
+      (amount) => {
+        expect(errorsOf(withOverrides({ amount })).amount).toMatch(/^Check the commas/)
+      },
+    )
+
+    it('does not call non-numeric text a comma problem', () => {
+      expect(errorsOf(withOverrides({ amount: 'abc,def' })).amount).toBe('Enter a valid number.')
+      expect(errorsOf(withOverrides({ amount: '12 34 abc' })).amount).toBe('Enter a valid number.')
+    })
+
+    it.each(['1,5', '8,5', '0,5'])('rate "%s" is rejected with a decimal-point hint (was read as 15 / 85 / 5)', (rate) => {
+      expect(errorsOf(withOverrides({ rate })).rate).toBe('Use a decimal point, not a comma: for example 8.5.')
+    })
+
+    it.each(['1,2', '1 2', '1,200'])('tenure "%s" is rejected: separators are not valid in a tenure', (tenure) => {
+      expect(errorsOf(withOverrides({ tenure })).tenure).toBe('Enter a valid number.')
+    })
+
+    it('rate with an inner space is rejected, not merged into one number', () => {
+      expect(errorsOf(withOverrides({ rate: '1 0' })).rate).toBe('Enter a valid number.')
+    })
+  })
+
   describe('amount', () => {
     it('accepts both boundaries', () => {
       expect(validate(withOverrides({ amount: '1000' })).ok).toBe(true)

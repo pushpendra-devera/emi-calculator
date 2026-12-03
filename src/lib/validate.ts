@@ -29,7 +29,12 @@ const MONTHS_PER_UNIT: Record<TenureUnit, number> = { years: 12, months: 1 }
 
 // Optional minus, then digits with an optional fraction. Deliberately stricter
 // than Number(): rejects "1e5", "0x10", "Infinity", "1.2.3", "--5".
-const NUMBER_PATTERN = /^-?(\d+\.?\d*|\.\d+)$/
+const PLAIN_NUMBER = /^-?(\d+\.?\d*|\.\d+)$/
+
+// Thousands separators, but only in a well-formed pattern: Western (1,000,000)
+// or Indian (10,00,000). Digits after the decimal point are never grouped.
+// "1,0,0,0" or "1,00,0" must be rejected, not silently read as 1000.
+const GROUPED_NUMBER = /^-?(\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})*,\d{3})(\.\d*)?$/
 
 interface FieldRule {
   min: number
@@ -38,18 +43,39 @@ interface FieldRule {
   outOfRange: string
   /** When set, fractions are rejected with this message. */
   notWhole?: string
+  /** When set, the field accepts thousands separators; this is the message for bad ones. */
+  groupingError?: string
+  /** When set, "8,5" gets this hint (a comma typed as a decimal point) instead of being misread as 85. */
+  commaDecimalError?: string
 }
 
 type Reading = { value: number } | { error: string }
 
+function explainBadNumber(text: string, rule: FieldRule): string {
+  if (rule.groupingError && text.includes(',') && /^[\d.,]+$/.test(text)) return rule.groupingError
+  if (rule.commaDecimalError && /^\d+,\d+$/.test(text)) return rule.commaDecimalError
+  return 'Enter a valid number.'
+}
+
 function readField(raw: string, rule: FieldRule): Reading {
-  // Allow thousands separators of any grouping: "10,00,000" or "1,000,000".
-  const cleaned = raw.replace(/[,\s]/g, '')
+  const text = raw.trim()
+  if (text === '') return { error: rule.required }
 
-  if (cleaned === '') return { error: rule.required }
-  if (!NUMBER_PATTERN.test(cleaned)) return { error: 'Enter a valid number.' }
+  // Only fields that opt in treat spaces (incl. non-breaking) as separators, so
+  // "10 00 000" pasted from formatted text works. Elsewhere "1 5" is just invalid.
+  const allowsGrouping = rule.groupingError !== undefined
+  const candidate = allowsGrouping ? text.replace(/\s+/g, ',') : text
 
-  const value = Number(cleaned)
+  let digits: string
+  if (PLAIN_NUMBER.test(candidate)) {
+    digits = candidate
+  } else if (allowsGrouping && GROUPED_NUMBER.test(candidate)) {
+    digits = candidate.replace(/,/g, '')
+  } else {
+    return { error: explainBadNumber(candidate, rule) }
+  }
+
+  const value = Number(digits)
   if (rule.notWhole && !Number.isInteger(value)) return { error: rule.notWhole }
   if (value < rule.min || value > rule.max) return { error: rule.outOfRange }
 
@@ -65,11 +91,13 @@ export function validate(raw: RawInputs): ValidationResult {
   const amount = readField(raw.amount, {
     ...LIMITS.amount,
     required: 'Enter a loan amount.',
+    groupingError: 'Check the commas: write 10,00,000 or 1,000,000 (or no commas).',
     outOfRange: `Loan amount must be between ${formatCurrency(LIMITS.amount.min)} and ${formatCurrency(LIMITS.amount.max)}.`,
   })
   const rate = readField(raw.rate, {
     ...LIMITS.rate,
     required: 'Enter an interest rate.',
+    commaDecimalError: 'Use a decimal point, not a comma: for example 8.5.',
     outOfRange: `Interest rate must be between ${LIMITS.rate.min}% and ${LIMITS.rate.max}% per year.`,
   })
   const tenure = readField(raw.tenure, {
