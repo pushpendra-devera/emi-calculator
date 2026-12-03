@@ -88,8 +88,10 @@ All limits live in `LIMITS`. They are my assumptions, not requirements from the 
 - **Maths:** reference loans checked against the plain textbook formula; a month-by-month amortisation simulation that must end at ~₹0 (an independent check that the closed form is right); and 0%, near-0%, one-month and maximum-size loans.
 - **Validation:** both sides of every boundary, malformed numbers, empty values, unit-dependent limits, every comma and grouping case above.
 - **Component:** typing recalculates; errors are accessible and clear once fixed; `NaN` never reaches the screen; unit switching; reset; defensive `initialValues`.
+- **Properties (fast-check):** instead of hand-picked loans, laws that must hold for *any* valid loan over hundreds of random ones: the amortisation balance ends at ~0; a higher rate never lowers the EMI; a longer tenure never raises it; doubling the principal doubles every figure. For the validator: it never throws on arbitrary text; whatever it accepts is in range and the calculator can handle; its verdict matches an independently written range check around every limit; and it parses whatever `Intl` prints for Indian and Western grouping. Inputs are random per run (fast-check prints the seed on failure so a failure can be replayed).
+- **Accessibility:** axe-core runs against the whole app in several states (default, every field in error, 0% in months). jsdom has no layout, so colour contrast is checked separately by `src/test/contrast.test.ts`, which reads the colours straight out of the stylesheet and asserts the WCAG ratios for both themes.
 
-To confirm the tests can fail, I broke the code on purpose (off-by-one tenure; no 0% guard; the old comma-stripping `validate`; the old `initialValues` merge) and checked that tests failed each time.
+To confirm the tests can fail, I broke the code on purpose and checked that the right tests failed: an off-by-one tenure, no 0% guard, the old comma-stripping `validate`, the old `initialValues` merge, a pale input border, a label detached from its input, an out-of-range overshoot and a dropped Indian grouping. One mutation initially survived (an out-of-range overshoot), which exposed that random strings rarely land just past a limit; the boundary check above was added as a result.
 
 ## Known limitations and next steps
 

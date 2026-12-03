@@ -37,7 +37,7 @@ import { EmiCalculator } from './EmiCalculator'
 
 ## Tests
 
-`npm test` covers the maths (reference loans, an amortisation simulation that must end at ₹0, edge cases), validation (every boundary, malformed input) and the component (through labels and roles). Details are in the design notes.
+`npm test` covers the maths (reference loans, an amortisation simulation that must end at ₹0, edge cases), validation (every boundary, malformed input), the component (through labels and roles), property-based checks over random inputs, and accessibility (axe-core plus WCAG contrast computed from the stylesheet). Details are in the design notes.
 
 ## AI assistance
 
