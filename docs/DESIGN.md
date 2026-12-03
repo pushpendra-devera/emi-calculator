@@ -93,6 +93,15 @@ All limits live in `LIMITS`. They are my assumptions, not requirements from the 
 
 To confirm the tests can fail, I broke the code on purpose and checked that the right tests failed: an off-by-one tenure, no 0% guard, the old comma-stripping `validate`, the old `initialValues` merge, a pale input border, a label detached from its input, an out-of-range overshoot and a dropped Indian grouping. One mutation initially survived (an out-of-range overshoot), which exposed that random strings rarely land just past a limit; the boundary check above was added as a result.
 
+## Deployment (`vercel.json`)
+
+Hosted on Vercel as a static site. `vercel.json` adds, on top of Vercel's defaults:
+
+- **A strict Content-Security-Policy** (`default-src 'self'`, no inline script or style, no framing), plus `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` and `Permissions-Policy`. The app makes no network requests and loads nothing from other origins, so nothing needs loosening. React sets the bar widths through the CSSOM, which the policy permits.
+- **Long-term caching for `/assets/*`** (`immutable`, one year). Those files are content-hashed by Vite, so a new build gets new URLs. The HTML itself stays revalidated.
+
+These apply only on Vercel, not under `npm run dev`. I checked them locally against the production build: the app renders and updates normally under the policy, and an injected inline script and inline style attribute are both blocked.
+
 ## Known limitations and next steps
 
 - The limits are assumptions, not requirements.
