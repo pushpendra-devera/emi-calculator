@@ -1,0 +1,106 @@
+import { describe, expect, it } from 'vitest'
+import { validate } from './validate'
+import type { RawInputs } from './validate'
+
+const valid: RawInputs = { amount: '1000000', rate: '10', tenure: '5', unit: 'years' }
+const withOverrides = (o: Partial<RawInputs>): RawInputs => ({ ...valid, ...o })
+
+function errorsOf(raw: RawInputs) {
+  const result = validate(raw)
+  if (result.ok) throw new Error('expected validation to fail')
+  return result.errors
+}
+
+describe('validate', () => {
+  it('parses valid input and converts tenure to months', () => {
+    expect(validate(valid)).toEqual({
+      ok: true,
+      value: { principal: 1_000_000, annualRatePercent: 10, months: 60 },
+    })
+  })
+
+  it('keeps tenure as-is when the unit is months', () => {
+    expect(validate(withOverrides({ tenure: '18', unit: 'months' }))).toMatchObject({
+      ok: true,
+      value: { months: 18 },
+    })
+  })
+
+  describe('number parsing', () => {
+    it.each(['10,00,000', '1,000,000', ' 1000000 ', '1000000.50'])('accepts "%s"', (amount) => {
+      expect(validate(withOverrides({ amount })).ok).toBe(true)
+    })
+
+    it.each(['abc', '1e5', '0x10', '1.2.3', '--5', 'Infinity', '₹5000', '12 34 abc'])(
+      'rejects "%s" as not a number',
+      (amount) => {
+        expect(errorsOf(withOverrides({ amount })).amount).toBe('Enter a valid number.')
+      },
+    )
+
+    it('rejects empty and whitespace-only values as required', () => {
+      const errors = errorsOf({ amount: '', rate: '   ', tenure: '', unit: 'years' })
+      expect(errors).toEqual({
+        amount: 'Enter a loan amount.',
+        rate: 'Enter an interest rate.',
+        tenure: 'Enter a tenure.',
+      })
+    })
+  })
+
+  describe('amount', () => {
+    it('accepts both boundaries', () => {
+      expect(validate(withOverrides({ amount: '1000' })).ok).toBe(true)
+      expect(validate(withOverrides({ amount: '100000000' })).ok).toBe(true)
+    })
+
+    it.each(['999', '100000001', '0', '-5000', '9'.repeat(400)])('rejects "%s"', (amount) => {
+      expect(errorsOf(withOverrides({ amount })).amount).toMatch(/^Loan amount must be between/)
+    })
+  })
+
+  describe('rate', () => {
+    it('accepts 0 and 40 (boundaries) and fractions', () => {
+      for (const rate of ['0', '40', '8.75', '.5']) {
+        expect(validate(withOverrides({ rate })).ok).toBe(true)
+      }
+    })
+
+    it.each(['-0.1', '40.01', '100'])('rejects "%s"', (rate) => {
+      expect(errorsOf(withOverrides({ rate })).rate).toMatch(/^Interest rate must be between/)
+    })
+  })
+
+  describe('tenure', () => {
+    it('limits are 1-30 for years', () => {
+      expect(validate(withOverrides({ tenure: '1' })).ok).toBe(true)
+      expect(validate(withOverrides({ tenure: '30' })).ok).toBe(true)
+      expect(errorsOf(withOverrides({ tenure: '0' })).tenure).toBe('Tenure must be between 1 and 30 years.')
+      expect(errorsOf(withOverrides({ tenure: '31' })).tenure).toBe('Tenure must be between 1 and 30 years.')
+    })
+
+    it('limits are 1-360 for months', () => {
+      const months = (tenure: string) => withOverrides({ tenure, unit: 'months' })
+      expect(validate(months('1')).ok).toBe(true)
+      expect(validate(months('360')).ok).toBe(true)
+      expect(errorsOf(months('361')).tenure).toBe('Tenure must be between 1 and 360 months.')
+    })
+
+    it('rejects fractions in either unit', () => {
+      expect(errorsOf(withOverrides({ tenure: '2.5' })).tenure).toBe('Tenure must be a whole number of years.')
+      expect(errorsOf(withOverrides({ tenure: '6.5', unit: 'months' })).tenure).toBe(
+        'Tenure must be a whole number of months.',
+      )
+    })
+
+    it('the same number can be valid in one unit and invalid in the other', () => {
+      expect(validate(withOverrides({ tenure: '60', unit: 'months' })).ok).toBe(true)
+      expect(validate(withOverrides({ tenure: '60', unit: 'years' })).ok).toBe(false)
+    })
+  })
+
+  it('reports every invalid field at once, not just the first', () => {
+    const errors = errorsOf({ amount: '5', rate: '99', tenure: 'x', unit: 'years' })
+    expect(Object.keys(errors).sort()).toEqual(['amount', 'rate', 'tenure'])
+  })
+})
