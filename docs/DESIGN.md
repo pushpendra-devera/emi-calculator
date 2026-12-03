@@ -1,6 +1,6 @@
 # Design notes
 
-The short README covers running and using the component. This file explains *why* it is built the way it is.
+The short README covers running and using the component. This file explains _why_ it is built the way it is.
 
 ## Shape of the code
 
@@ -51,19 +51,19 @@ where `r` is the monthly rate (annual % ÷ 12 ÷ 100) and `n` the number of mont
 
 All limits live in `LIMITS`. They are my assumptions, not requirements from the brief.
 
-| Field | Accepted | Notes |
-|---|---|---|
-| Loan amount | ₹1,000 – ₹10,00,00,000 (10 crore) | Commas allowed in well-formed grouping only. A pasted `₹`, `Rs`, `Rs.` or `INR` prefix is ignored. Up to 2 decimals (paise). An exact echo under the field (paise included) helps catch an extra zero. |
-| Interest rate | 0% – 40% per year | Up to 2 decimals. A pasted `%` is ignored. 0% is allowed ("no-cost EMI"). |
-| Tenure | 1 – 30 years, or 1 – 360 months | Whole numbers only. Limits follow the selected unit. |
+| Field         | Accepted                          | Notes                                                                                                                                                                                                  |
+| ------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Loan amount   | ₹1,000 – ₹10,00,00,000 (10 crore) | Commas allowed in well-formed grouping only. A pasted `₹`, `Rs`, `Rs.` or `INR` prefix is ignored. Up to 2 decimals (paise). An exact echo under the field (paise included) helps catch an extra zero. |
+| Interest rate | 0% – 40% per year                 | Up to 2 decimals. A pasted `%` is ignored. 0% is allowed ("no-cost EMI").                                                                                                                              |
+| Tenure        | 1 – 30 years, or 1 – 360 months   | Whole numbers only. Limits follow the selected unit.                                                                                                                                                   |
 
 **Parsing is strict.** `Number()` would accept `1e5`, `0x10` and an empty string (as 0), so a regex decides what counts as a number first.
 
 **A comma is never silently dropped.** An earlier version stripped every comma and space from every field, which turned a rate of `1,5` into 15%, a tenure of `1,2` into 12 years, and an amount of `1,0,0,0` into ₹1,000. Now:
 
-- *Amount:* commas (and spaces, including non-breaking ones copied from formatted text) are accepted only in Western (`1,000,000`) or Indian (`10,00,000`) grouping. Anything else gets "Check the commas…".
-- *Rate:* a comma is almost certainly a decimal comma, so `8,5` gets "Use a decimal point…" instead of being read as 85.
-- *Tenure:* separators are rejected outright.
+- _Amount:_ commas (and spaces, including non-breaking ones copied from formatted text) are accepted only in Western (`1,000,000`) or Indian (`10,00,000`) grouping. Anything else gets "Check the commas…".
+- _Rate:_ a comma is almost certainly a decimal comma, so `8,5` gets "Use a decimal point…" instead of being read as 85.
+- _Tenure:_ separators are rejected outright.
 
 **Every invalid field is reported at once**, not just the first.
 
@@ -88,10 +88,17 @@ All limits live in `LIMITS`. They are my assumptions, not requirements from the 
 - **Maths:** reference loans checked against the plain textbook formula; a month-by-month amortisation simulation that must end at ~₹0 (an independent check that the closed form is right); and 0%, near-0%, one-month and maximum-size loans.
 - **Validation:** both sides of every boundary, malformed numbers, empty values, unit-dependent limits, every comma and grouping case above.
 - **Component:** typing recalculates; errors are accessible and clear once fixed; `NaN` never reaches the screen; unit switching; reset; defensive `initialValues`.
-- **Properties (fast-check):** instead of hand-picked loans, laws that must hold for *any* valid loan over hundreds of random ones: the amortisation balance ends at ~0; a higher rate never lowers the EMI; a longer tenure never raises it; doubling the principal doubles every figure. For the validator: it never throws on arbitrary text; whatever it accepts is in range and the calculator can handle; its verdict matches an independently written range check around every limit; and it parses whatever `Intl` prints for Indian and Western grouping. Inputs are random per run (fast-check prints the seed on failure so a failure can be replayed).
+- **Properties (fast-check):** instead of hand-picked loans, laws that must hold for _any_ valid loan over hundreds of random ones: the amortisation balance ends at ~0; a higher rate never lowers the EMI; a longer tenure never raises it; doubling the principal doubles every figure. For the validator: it never throws on arbitrary text; whatever it accepts is in range and the calculator can handle; its verdict matches an independently written range check around every limit; and it parses whatever `Intl` prints for Indian and Western grouping. Inputs are random per run (fast-check prints the seed on failure so a failure can be replayed).
 - **Accessibility:** axe-core runs against the whole app in several states (default, every field in error, 0% in months). jsdom has no layout, so colour contrast is checked separately by `src/test/contrast.test.ts`, which reads the colours straight out of the stylesheet and asserts the WCAG ratios for both themes.
 
 To confirm the tests can fail, I broke the code on purpose and checked that the right tests failed: an off-by-one tenure, no 0% guard, the old comma-stripping `validate`, the old `initialValues` merge, a pale input border, a label detached from its input, an out-of-range overshoot and a dropped Indian grouping. One mutation initially survived (an out-of-range overshoot), which exposed that random strings rarely land just past a limit; the boundary check above was added as a result.
+
+## Tooling
+
+- **TypeScript** with every strict flag on (`strict`, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `noImplicitReturns`, `noImplicitOverride`).
+- **oxlint** with the React, TypeScript and `jsx-a11y` rule sets, run with `--deny-warnings` so a warning fails the build rather than piling up.
+- **Prettier** (`npm run format`, checked by `npm run format:check`), plus `.editorconfig` and `.gitattributes` (LF everywhere).
+- **CI** (GitHub Actions) runs the format check, lint, tests and the production build on Node 22 and 24.
 
 ## Deployment (`vercel.json`)
 

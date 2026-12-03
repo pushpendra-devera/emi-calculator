@@ -21,9 +21,7 @@ export interface RawInputs {
 
 export type FieldErrors = Partial<Record<FieldName, string>>
 
-export type ValidationResult =
-  | { ok: true; value: EmiInput }
-  | { ok: false; errors: FieldErrors }
+export type ValidationResult = { ok: true; value: EmiInput } | { ok: false; errors: FieldErrors }
 
 const MONTHS_PER_UNIT: Record<TenureUnit, number> = { years: 12, months: 1 }
 

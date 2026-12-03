@@ -114,7 +114,11 @@ describe('validate: round trips with the platform formatter', () => {
   })
 
   it('also parses a currency-formatted amount, as pasted from a bank statement', () => {
-    const format = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
+    const format = new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+      maximumFractionDigits: 0,
+    })
     fc.assert(
       fc.property(fc.integer({ min: LIMITS.amount.min, max: LIMITS.amount.max }), (n) => {
         expect(principalOf(format.format(n))).toBe(n)

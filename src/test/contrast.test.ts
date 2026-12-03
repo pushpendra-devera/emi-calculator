@@ -15,12 +15,17 @@ function relativeLuminance(hex: string): number {
 }
 
 function contrast(a: string, b: string): number {
-  const [lighter, darker] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x) as [number, number]
+  const [lighter, darker] = [relativeLuminance(a), relativeLuminance(b)].sort((x, y) => y - x) as [
+    number,
+    number,
+  ]
   return (lighter + 0.05) / (darker + 0.05)
 }
 
 function customProperties(block: string): Record<string, string> {
-  return Object.fromEntries([...block.matchAll(/--emi-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1]!, m[2]!]))
+  return Object.fromEntries(
+    [...block.matchAll(/--emi-([a-z-]+):\s*(#[0-9a-fA-F]{6})/g)].map((m) => [m[1]!, m[2]!]),
+  )
 }
 
 const darkStart = css.indexOf('@media (prefers-color-scheme: dark)')
@@ -39,8 +44,16 @@ describe('stylesheet parsing', () => {
   it('finds every colour the checks below depend on, in both themes', () => {
     for (const theme of [light, dark]) {
       for (const name of [
-        'bg', 'surface', 'text', 'muted', 'accent', 'accent-soft', 'error',
-        'field-border', 'bar-principal', 'bar-interest',
+        'bg',
+        'surface',
+        'text',
+        'muted',
+        'accent',
+        'accent-soft',
+        'error',
+        'field-border',
+        'bar-principal',
+        'bar-interest',
       ]) {
         expect(theme, `--emi-${name}`).toHaveProperty(name)
       }

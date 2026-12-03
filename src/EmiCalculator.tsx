@@ -116,7 +116,12 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
         </button>
       </form>
 
-      <section className="emi-results" aria-labelledby="emi-results-title" aria-live="polite" aria-atomic="true">
+      <section
+        className="emi-results"
+        aria-labelledby="emi-results-title"
+        aria-live="polite"
+        aria-atomic="true"
+      >
         <h2 id="emi-results-title">Your EMI</h2>
 
         {outcome === null || !validation.ok ? (
@@ -136,9 +141,14 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
 
             {/* The bar is decorative; the legend below carries the same numbers as text. */}
             <div className="emi-split" aria-hidden="true">
-              {principalShare > 0 ? <span className="emi-split-principal" style={{ flexGrow: principalShare }} /> : null}
-              {interestShare > 0 ? <span className="emi-split-interest" style={{ flexGrow: interestShare }} /> : null}
+              {principalShare > 0 ? (
+                <span className="emi-split-principal" style={{ flexGrow: principalShare }} />
+              ) : null}
+              {interestShare > 0 ? (
+                <span className="emi-split-interest" style={{ flexGrow: interestShare }} />
+              ) : null}
             </div>
+            {/* oxlint-disable-next-line jsx-a11y/no-redundant-roles -- the role is deliberate: Safari/VoiceOver stops announcing a list once CSS removes its bullets (list-style: none) */}
             <ul className="emi-legend" role="list">
               <li>
                 <span className="emi-swatch emi-swatch-principal" aria-hidden="true" />
@@ -179,7 +189,18 @@ interface FieldProps {
   onBlur: () => void
 }
 
-function Field({ label, value, inputMode, error, hint, prefix, suffix, trailing, onChange, onBlur }: FieldProps) {
+function Field({
+  label,
+  value,
+  inputMode,
+  error,
+  hint,
+  prefix,
+  suffix,
+  trailing,
+  onChange,
+  onBlur,
+}: FieldProps) {
   const id = useId()
   const errorId = `${id}-error`
   const hintId = `${id}-hint`
@@ -190,7 +211,11 @@ function Field({ label, value, inputMode, error, hint, prefix, suffix, trailing,
     <div className="emi-field">
       <label htmlFor={id}>{label}</label>
       <div className={`emi-control${error ? ' emi-control-invalid' : ''}`}>
-        {prefix ? <span className="emi-affix" aria-hidden="true">{prefix}</span> : null}
+        {prefix ? (
+          <span className="emi-affix" aria-hidden="true">
+            {prefix}
+          </span>
+        ) : null}
         <input
           id={id}
           type="text"
@@ -203,7 +228,11 @@ function Field({ label, value, inputMode, error, hint, prefix, suffix, trailing,
           onChange={(e) => onChange(e.target.value)}
           onBlur={onBlur}
         />
-        {suffix ? <span className="emi-affix" aria-hidden="true">{suffix}</span> : null}
+        {suffix ? (
+          <span className="emi-affix" aria-hidden="true">
+            {suffix}
+          </span>
+        ) : null}
         {trailing}
       </div>
       {error ? (

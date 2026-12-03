@@ -80,13 +80,21 @@ describe('validate', () => {
       expect(errorsOf(withOverrides({ amount: '12 34 abc' })).amount).toBe('Enter a valid number.')
     })
 
-    it.each(['1,5', '8,5', '0,5'])('rate "%s" is rejected with a decimal-point hint (was read as 15 / 85 / 5)', (rate) => {
-      expect(errorsOf(withOverrides({ rate })).rate).toBe('Use a decimal point, not a comma: for example 8.5.')
-    })
+    it.each(['1,5', '8,5', '0,5'])(
+      'rate "%s" is rejected with a decimal-point hint (was read as 15 / 85 / 5)',
+      (rate) => {
+        expect(errorsOf(withOverrides({ rate })).rate).toBe(
+          'Use a decimal point, not a comma: for example 8.5.',
+        )
+      },
+    )
 
-    it.each(['1,2', '1 2', '1,200'])('tenure "%s" is rejected: separators are not valid in a tenure', (tenure) => {
-      expect(errorsOf(withOverrides({ tenure })).tenure).toBe('Enter a valid number.')
-    })
+    it.each(['1,2', '1 2', '1,200'])(
+      'tenure "%s" is rejected: separators are not valid in a tenure',
+      (tenure) => {
+        expect(errorsOf(withOverrides({ tenure })).tenure).toBe('Enter a valid number.')
+      },
+    )
 
     it('rate with an inner space is rejected, not merged into one number', () => {
       expect(errorsOf(withOverrides({ rate: '1 0' })).rate).toBe('Enter a valid number.')
@@ -146,7 +154,9 @@ describe('validate', () => {
     it('amount allows paise but no more', () => {
       expect(validate(withOverrides({ amount: '1000.5' })).ok).toBe(true)
       expect(validate(withOverrides({ amount: '1000.55' })).ok).toBe(true)
-      expect(errorsOf(withOverrides({ amount: '1000.555' })).amount).toBe('Use at most 2 decimal places (paise).')
+      expect(errorsOf(withOverrides({ amount: '1000.555' })).amount).toBe(
+        'Use at most 2 decimal places (paise).',
+      )
     })
 
     it('rate allows two decimals but no more', () => {
@@ -200,7 +210,9 @@ describe('validate', () => {
     })
 
     it('rejects fractions in either unit', () => {
-      expect(errorsOf(withOverrides({ tenure: '2.5' })).tenure).toBe('Tenure must be a whole number of years.')
+      expect(errorsOf(withOverrides({ tenure: '2.5' })).tenure).toBe(
+        'Tenure must be a whole number of years.',
+      )
       expect(errorsOf(withOverrides({ tenure: '6.5', unit: 'months' })).tenure).toBe(
         'Tenure must be a whole number of months.',
       )
