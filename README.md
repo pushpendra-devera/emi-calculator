@@ -2,6 +2,8 @@
 
 A small, self-contained React component that works out the monthly EMI, total interest and total payment for a loan. Enter an amount, an annual interest rate and a tenure; the result updates as you type.
 
+**Live demo:** https://emi-calculator-swart-seven.vercel.app
+
 ## Run it
 
 Requires Node 22.12+ (developed on Node 24); the floor comes from the test runner, Vitest 5.
