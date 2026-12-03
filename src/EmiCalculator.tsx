@@ -2,7 +2,7 @@ import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { calculateEmi } from './lib/emi'
 import { formatCurrency, formatCurrencyExact } from './lib/format'
-import { validate } from './lib/validate'
+import { parseAmount, validate } from './lib/validate'
 import type { FieldErrors, FieldName, RawInputs, TenureUnit } from './lib/validate'
 import './EmiCalculator.css'
 
@@ -43,6 +43,9 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
   const errors: FieldErrors = validation.ok ? {} : validation.errors
   const visibleError = (field: FieldName) => (touched[field] ? errors[field] : undefined)
   const outcome = validation.ok ? calculateEmi(validation.value) : null
+  // The echo under the amount depends on the amount alone: clearing the rate must
+  // not make it vanish and shift the form.
+  const principal = parseAmount(values.amount)
 
   const update = (patch: Partial<RawInputs>) => setValues((v) => ({ ...v, ...patch }))
   const touch = (field: FieldName) => setTouched((t) => ({ ...t, [field]: true }))
@@ -71,7 +74,7 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
           inputMode="decimal"
           value={values.amount}
           error={visibleError('amount')}
-          hint={validation.ok ? formatCurrencyExact(validation.value.principal) : undefined}
+          hint={principal === null ? undefined : formatCurrencyExact(principal)}
           onChange={(amount) => update({ amount })}
           onBlur={() => touch('amount')}
         />
@@ -111,7 +114,16 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
           }
         />
 
-        <button type="button" className="emi-reset" onClick={reset}>
+        <button
+          type="button"
+          className="emi-reset"
+          onClick={reset}
+          // Pressing the mouse button on Reset would blur the field being edited,
+          // which can show its error and move things; if that shifts the button
+          // before the mouse is released, the click is dropped. Keeping focus
+          // where it is lets the click land. Keyboard use is unaffected.
+          onMouseDown={(e) => e.preventDefault()}
+        >
           Reset
         </button>
       </form>
@@ -222,6 +234,9 @@ function Field({
           inputMode={inputMode}
           autoComplete="off"
           spellCheck={false}
+          // No real value is anywhere near this long ("₹ 10,00,00,000.00" is 17
+          // characters); the cap just bounds the work if something huge is pasted.
+          maxLength={64}
           value={value}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy || undefined}
@@ -235,15 +250,17 @@ function Field({
         ) : null}
         {trailing}
       </div>
-      {error ? (
-        <p id={errorId} className="emi-error">
-          {error}
-        </p>
-      ) : hint ? (
-        <p id={hintId} className="emi-hint">
-          {hint}
-        </p>
-      ) : null}
+      <div className="emi-message">
+        {error ? (
+          <p id={errorId} className="emi-error">
+            {error}
+          </p>
+        ) : hint ? (
+          <p id={hintId} className="emi-hint">
+            {hint}
+          </p>
+        ) : null}
+      </div>
     </div>
   )
 }

@@ -14,8 +14,11 @@
   --emi-bar-interest: #c2610c;
 
   display: grid;
-  /* minmax(0, ...) lets the columns shrink below the inputs' intrinsic width;
-     plain 1fr would overflow narrow phones. */
+  /* minmax(0, ...) lets a column shrink below its content's intrinsic width.
+     Every grid in this file needs it, the two cards (.emi-form, .emi-results)
+     included: an implicit `auto` column is as wide as an input's built-in
+     size=20 (about 300px), which pushed the controls out of the card on phones
+     narrower than ~345px. */
   grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   max-width: 56rem;
@@ -50,6 +53,7 @@
 .emi-form,
 .emi-results {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* see the note on .emi */
   gap: 1rem;
   padding: 1.5rem;
   background: var(--emi-surface);
@@ -123,10 +127,18 @@
   outline: 2px solid var(--emi-accent);
 }
 
+/* Always present and one line tall, so a hint or an error appearing does not
+   push the rest of the form down. A layout shift between mousedown and mouseup
+   makes the browser drop the click, which is how Reset used to get lost. */
+.emi-message {
+  min-height: 1.3125rem; /* one line: 0.875rem x line-height 1.5 */
+  margin-top: 0.375rem;
+  font-size: 0.875rem;
+}
+
 .emi-error,
 .emi-hint {
-  margin: 0.375rem 0 0;
-  font-size: 0.875rem;
+  margin: 0;
 }
 
 .emi-error {

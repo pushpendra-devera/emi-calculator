@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import { EmiCalculator } from './EmiCalculator'
@@ -69,6 +69,55 @@ describe('<EmiCalculator />', () => {
 
     expect(amount()).toHaveAccessibleDescription('₹10,00,000.50')
     expect(breakdown('Principal amount')).toHaveTextContent('₹10,00,000.50')
+  })
+
+  describe('layout stability (a shifting form drops clicks and jumps under the cursor)', () => {
+    it('the amount echo depends on the amount alone: clearing the rate does not hide it', async () => {
+      render(<EmiCalculator />)
+      expect(amount()).toHaveAccessibleDescription('₹10,00,000')
+
+      await replace(rate(), '')
+
+      expect(screen.getByText('Enter valid loan details to see your EMI.')).toBeInTheDocument()
+      expect(amount()).toHaveAccessibleDescription('₹10,00,000')
+    })
+
+    it('the echo goes away only when the amount itself is not a valid amount', async () => {
+      render(<EmiCalculator />)
+      await replace(amount(), '5')
+      expect(amount()).not.toHaveAccessibleDescription(expect.stringContaining('₹'))
+    })
+
+    it('every field keeps a message slot, so a hint or error appearing adds no height', () => {
+      const { container } = render(<EmiCalculator />)
+      expect(container.querySelectorAll('.emi-field .emi-message')).toHaveLength(3)
+    })
+
+    it('Reset does not take focus on mouse down, so the field it would blur keeps its layout', () => {
+      render(<EmiCalculator />)
+      const reset = screen.getByRole('button', { name: 'Reset' })
+      // fireEvent returns false when the event's default action was prevented.
+      expect(fireEvent.mouseDown(reset)).toBe(false)
+    })
+
+    it('Reset still works with a click, and from the keyboard', async () => {
+      const user = userEvent.setup()
+      render(<EmiCalculator />)
+      await replace(tenure(), '99999')
+
+      await user.click(screen.getByRole('button', { name: 'Reset' }))
+      expect(tenure()).toHaveValue('5')
+
+      await replace(tenure(), '99999')
+      screen.getByRole('button', { name: 'Reset' }).focus()
+      await user.keyboard('{Enter}')
+      expect(tenure()).toHaveValue('5')
+    })
+  })
+
+  it('caps the length of what can be typed or pasted into a field', () => {
+    render(<EmiCalculator />)
+    for (const input of [amount(), rate(), tenure()]) expect(input).toHaveAttribute('maxlength', '64')
   })
 
   it('treats 0% interest as an even split with no interest', async () => {
