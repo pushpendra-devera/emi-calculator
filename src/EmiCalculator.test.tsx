@@ -54,6 +54,23 @@ describe('<EmiCalculator />', () => {
     expect(headlineEmi()).toHaveTextContent('₹10,624')
   })
 
+  it('accepts a pasted rupee amount and percent sign', async () => {
+    render(<EmiCalculator />)
+    await replace(amount(), '₹5,00,000')
+    await replace(rate(), '10%')
+    expect(headlineEmi()).toHaveTextContent('₹10,624')
+    expect(amount()).toBeValid()
+    expect(rate()).toBeValid()
+  })
+
+  it('echoes the amount exactly, paise included, instead of rounding it', async () => {
+    render(<EmiCalculator />)
+    await replace(amount(), '1000000.5')
+
+    expect(amount()).toHaveAccessibleDescription('₹10,00,000.50')
+    expect(breakdown('Principal amount')).toHaveTextContent('₹10,00,000.50')
+  })
+
   it('treats 0% interest as an even split with no interest', async () => {
     render(<EmiCalculator initialValues={{ amount: '120000', rate: '0', tenure: '12', unit: 'months' }} />)
 

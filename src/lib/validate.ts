@@ -47,6 +47,10 @@ interface FieldRule {
   groupingError?: string
   /** When set, "8,5" gets this hint (a comma typed as a decimal point) instead of being misread as 85. */
   commaDecimalError?: string
+  /** Removed from the start/end of what was typed before parsing: a pasted "₹", "Rs." or "%". */
+  strip?: RegExp
+  /** When set, more fractional digits than this are rejected. Trailing zeros ("10.500") do not count. */
+  maxDecimals?: { places: number; error: string }
 }
 
 type Reading = { value: number } | { error: string }
@@ -58,7 +62,7 @@ function explainBadNumber(text: string, rule: FieldRule): string {
 }
 
 function readField(raw: string, rule: FieldRule): Reading {
-  const text = raw.trim()
+  const text = (rule.strip ? raw.trim().replace(rule.strip, '') : raw).trim()
   if (text === '') return { error: rule.required }
 
   // Only fields that opt in treat spaces (incl. non-breaking) as separators, so
@@ -77,6 +81,10 @@ function readField(raw: string, rule: FieldRule): Reading {
 
   const value = Number(digits)
   if (rule.notWhole && !Number.isInteger(value)) return { error: rule.notWhole }
+  if (rule.maxDecimals) {
+    const fraction = digits.split('.')[1]?.replace(/0+$/, '') ?? ''
+    if (fraction.length > rule.maxDecimals.places) return { error: rule.maxDecimals.error }
+  }
   if (value < rule.min || value > rule.max) return { error: rule.outOfRange }
 
   return { value }
@@ -92,12 +100,16 @@ export function validate(raw: RawInputs): ValidationResult {
     ...LIMITS.amount,
     required: 'Enter a loan amount.',
     groupingError: 'Check the commas. Use 10,00,000, 1,000,000, or no commas.',
+    strip: /^(?:₹|rs\.?|inr)\s*/i, // a pasted "₹10,00,000", "Rs. 5000" or "INR 5000"
+    maxDecimals: { places: 2, error: 'Use at most 2 decimal places (paise).' },
     outOfRange: `Loan amount must be between ${formatCurrency(LIMITS.amount.min)} and ${formatCurrency(LIMITS.amount.max)}.`,
   })
   const rate = readField(raw.rate, {
     ...LIMITS.rate,
     required: 'Enter an interest rate.',
     commaDecimalError: 'Use a decimal point, not a comma: for example 8.5.',
+    strip: /\s*%$/, // a pasted "10%" or "8.5 %"
+    maxDecimals: { places: 2, error: 'Use at most 2 decimal places.' },
     outOfRange: `Interest rate must be between ${LIMITS.rate.min}% and ${LIMITS.rate.max}% per year.`,
   })
   const tenure = readField(raw.tenure, {

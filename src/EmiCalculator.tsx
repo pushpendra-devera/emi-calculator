@@ -1,7 +1,7 @@
 import { useId, useState } from 'react'
 import type { ReactNode } from 'react'
 import { calculateEmi } from './lib/emi'
-import { formatCurrency } from './lib/format'
+import { formatCurrency, formatCurrencyExact } from './lib/format'
 import { validate } from './lib/validate'
 import type { FieldErrors, FieldName, RawInputs, TenureUnit } from './lib/validate'
 import './EmiCalculator.css'
@@ -68,7 +68,7 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
           inputMode="decimal"
           value={values.amount}
           error={visibleError('amount')}
-          hint={validation.ok ? formatCurrency(validation.value.principal) : undefined}
+          hint={validation.ok ? formatCurrencyExact(validation.value.principal) : undefined}
           onChange={(amount) => update({ amount })}
           onBlur={() => touch('amount')}
         />
@@ -126,7 +126,7 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
             </p>
 
             <dl className="emi-breakdown">
-              <Row term="Principal amount" detail={formatCurrency(validation.value.principal)} />
+              <Row term="Principal amount" detail={formatCurrencyExact(validation.value.principal)} />
               <Row term="Total interest" detail={formatCurrency(outcome.totalInterest)} />
               <Row term="Total payment" detail={formatCurrency(outcome.totalPayment)} />
             </dl>

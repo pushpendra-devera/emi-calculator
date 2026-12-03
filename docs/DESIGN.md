@@ -53,8 +53,8 @@ All limits live in `LIMITS`. They are my assumptions, not requirements from the 
 
 | Field | Accepted | Notes |
 |---|---|---|
-| Loan amount | ₹1,000 – ₹10,00,00,000 (10 crore) | Commas allowed in well-formed grouping only. A formatted echo under the field helps catch an extra zero. |
-| Interest rate | 0% – 40% per year | Decimals allowed. 0% is allowed ("no-cost EMI"). |
+| Loan amount | ₹1,000 – ₹10,00,00,000 (10 crore) | Commas allowed in well-formed grouping only. A pasted `₹`, `Rs`, `Rs.` or `INR` prefix is ignored. Up to 2 decimals (paise). An exact echo under the field (paise included) helps catch an extra zero. |
+| Interest rate | 0% – 40% per year | Up to 2 decimals. A pasted `%` is ignored. 0% is allowed ("no-cost EMI"). |
 | Tenure | 1 – 30 years, or 1 – 360 months | Whole numbers only. Limits follow the selected unit. |
 
 **Parsing is strict.** `Number()` would accept `1e5`, `0x10` and an empty string (as 0), so a regex decides what counts as a number first.
@@ -95,5 +95,5 @@ To confirm the tests can fail, I broke the code on purpose (off-by-one tenure; n
 
 - The limits are assumptions, not requirements.
 - Not tested with a real screen reader. There is no browser-level (Playwright) test.
-- Pasted `₹10,00,000`, `Rs 5000` or `10%` is rejected rather than cleaned up.
+- Only a leading currency symbol and a trailing `%` are cleaned up. Words such as "10 lakh" or a trailing `/-` are rejected.
 - Possible additions: amortisation schedule; last-instalment adjustment like lenders do; currency and locale props; fractional-year tenures; slider inputs.

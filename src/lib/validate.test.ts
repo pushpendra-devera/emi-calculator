@@ -31,7 +31,7 @@ describe('validate', () => {
       expect(validate(withOverrides({ amount })).ok).toBe(true)
     })
 
-    it.each(['abc', '1e5', '0x10', '1.2.3', '--5', 'Infinity', '₹5000', '12 34 abc'])(
+    it.each(['abc', '1e5', '0x10', '1.2.3', '--5', 'Infinity', 'USD 5000', '₹₹5', 'Rs Rs 5', '12 34 abc'])(
       'rejects "%s" as not a number',
       (amount) => {
         expect(errorsOf(withOverrides({ amount })).amount).toBe('Enter a valid number.')
@@ -90,6 +90,74 @@ describe('validate', () => {
 
     it('rate with an inner space is rejected, not merged into one number', () => {
       expect(errorsOf(withOverrides({ rate: '1 0' })).rate).toBe('Enter a valid number.')
+    })
+  })
+
+  describe('pasted symbols', () => {
+    const principalOf = (amount: string) => {
+      const result = validate(withOverrides({ amount }))
+      return result.ok ? result.value.principal : null
+    }
+    const rateOf = (rate: string) => {
+      const result = validate(withOverrides({ rate }))
+      return result.ok ? result.value.annualRatePercent : null
+    }
+
+    it.each([
+      ['₹10,00,000', 1_000_000],
+      ['₹ 10,00,000', 1_000_000],
+      ['Rs 5000', 5000],
+      ['Rs. 5,000', 5000],
+      ['rs5000', 5000],
+      ['INR 5000', 5000],
+      ['inr 1,000,000', 1_000_000],
+    ])('amount "%s" has its currency prefix ignored', (amount, expected) => {
+      expect(principalOf(amount)).toBe(expected)
+    })
+
+    it.each([
+      ['10%', 10],
+      ['8.5 %', 8.5],
+      [' 12% ', 12],
+    ])('rate "%s" has its percent sign ignored', (rate, expected) => {
+      expect(rateOf(rate)).toBe(expected)
+    })
+
+    it('a symbol on its own counts as empty, not as a bad number', () => {
+      expect(errorsOf(withOverrides({ amount: '₹' })).amount).toBe('Enter a loan amount.')
+      expect(errorsOf(withOverrides({ amount: 'Rs.' })).amount).toBe('Enter a loan amount.')
+      expect(errorsOf(withOverrides({ rate: '%' })).rate).toBe('Enter an interest rate.')
+    })
+
+    it('does not strip symbols from the wrong field or the wrong end', () => {
+      expect(errorsOf(withOverrides({ rate: '₹10' })).rate).toBe('Enter a valid number.')
+      expect(errorsOf(withOverrides({ rate: '%10' })).rate).toBe('Enter a valid number.')
+      expect(errorsOf(withOverrides({ amount: '5000%' })).amount).toBe('Enter a valid number.')
+      expect(errorsOf(withOverrides({ tenure: '5%' })).tenure).toBe('Enter a valid number.')
+    })
+
+    it('still enforces the range after stripping', () => {
+      expect(errorsOf(withOverrides({ amount: '₹500' })).amount).toMatch(/^Loan amount must be between/)
+      expect(errorsOf(withOverrides({ rate: '50%' })).rate).toMatch(/^Interest rate must be between/)
+    })
+  })
+
+  describe('decimal places', () => {
+    it('amount allows paise but no more', () => {
+      expect(validate(withOverrides({ amount: '1000.5' })).ok).toBe(true)
+      expect(validate(withOverrides({ amount: '1000.55' })).ok).toBe(true)
+      expect(errorsOf(withOverrides({ amount: '1000.555' })).amount).toBe('Use at most 2 decimal places (paise).')
+    })
+
+    it('rate allows two decimals but no more', () => {
+      expect(validate(withOverrides({ rate: '8.25' })).ok).toBe(true)
+      expect(errorsOf(withOverrides({ rate: '8.255' })).rate).toBe('Use at most 2 decimal places.')
+    })
+
+    it('trailing zeros do not count as extra precision', () => {
+      expect(validate(withOverrides({ amount: '1000.500' })).ok).toBe(true)
+      expect(validate(withOverrides({ rate: '8.250' })).ok).toBe(true)
+      expect(validate(withOverrides({ amount: '1000.000' })).ok).toBe(true)
     })
   })
 
