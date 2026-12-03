@@ -8,9 +8,12 @@ import './EmiCalculator.css'
 
 const DEFAULT_VALUES: RawInputs = { amount: '1000000', rate: '10', tenure: '5', unit: 'years' }
 
+/** Any field may be omitted, or passed as `undefined`, to mean "use the default". */
+export type InitialValues = { [K in keyof RawInputs]?: RawInputs[K] | undefined }
+
 export interface EmiCalculatorProps {
   /** Pre-fill any of the inputs. Reset returns to these values. */
-  initialValues?: Partial<RawInputs>
+  initialValues?: InitialValues | undefined
 }
 
 /**
@@ -19,7 +22,7 @@ export interface EmiCalculatorProps {
  * and crash validation. Values from plain-JS callers (a number for the amount,
  * an unknown unit) are coerced or ignored rather than trusted.
  */
-function withDefaults(initial: Partial<RawInputs> | undefined): RawInputs {
+function withDefaults(initial: InitialValues | undefined): RawInputs {
   return {
     amount: initial?.amount != null ? String(initial.amount) : DEFAULT_VALUES.amount,
     rate: initial?.rate != null ? String(initial.rate) : DEFAULT_VALUES.rate,
