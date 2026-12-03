@@ -1,5 +1,7 @@
 # Loan EMI calculator
 
+[![CI](https://github.com/pushpendra-devera/emi-calculator/actions/workflows/ci.yml/badge.svg)](https://github.com/pushpendra-devera/emi-calculator/actions/workflows/ci.yml)
+
 A React + TypeScript component: enter a loan amount, annual interest rate and tenure, and see the monthly EMI, total interest and total payment as you type.
 
 **Live demo:** https://emi-calculator-swart-seven.vercel.app · **Design notes:** [docs/DESIGN.md](docs/DESIGN.md)
