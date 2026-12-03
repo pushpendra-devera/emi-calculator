@@ -1,0 +1,193 @@
+import { useId, useState } from 'react'
+import type { ReactNode } from 'react'
+import { calculateEmi } from './lib/emi'
+import { formatCurrency } from './lib/format'
+import { validate } from './lib/validate'
+import type { FieldErrors, FieldName, RawInputs, TenureUnit } from './lib/validate'
+import './EmiCalculator.css'
+
+const DEFAULT_VALUES: RawInputs = { amount: '1000000', rate: '10', tenure: '5', unit: 'years' }
+
+export interface EmiCalculatorProps {
+  /** Pre-fill any of the inputs. Reset returns to these values. */
+  initialValues?: Partial<RawInputs>
+}
+
+export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
+  const startValues: RawInputs = { ...DEFAULT_VALUES, ...initialValues }
+
+  const [values, setValues] = useState<RawInputs>(startValues)
+  // An error only appears once the user has left that field, so we never
+  // shout at someone halfway through typing "1000000".
+  const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({})
+
+  const validation = validate(values)
+  const errors: FieldErrors = validation.ok ? {} : validation.errors
+  const visibleError = (field: FieldName) => (touched[field] ? errors[field] : undefined)
+  const outcome = validation.ok ? calculateEmi(validation.value) : null
+
+  const update = (patch: Partial<RawInputs>) => setValues((v) => ({ ...v, ...patch }))
+  const touch = (field: FieldName) => setTouched((t) => ({ ...t, [field]: true }))
+
+  const reset = () => {
+    setValues(startValues)
+    setTouched({})
+  }
+
+  const interestShare =
+    outcome === null ? 0 : Math.round((outcome.totalInterest / outcome.totalPayment) * 100)
+
+  return (
+    <div className="emi">
+      <form
+        className="emi-form"
+        aria-label="Loan details"
+        noValidate
+        // Live calculation - Enter must not reload the page.
+        onSubmit={(e) => e.preventDefault()}
+      >
+        <Field
+          label="Loan amount"
+          prefix="₹"
+          inputMode="decimal"
+          value={values.amount}
+          error={visibleError('amount')}
+          hint={validation.ok ? formatCurrency(validation.value.principal) : undefined}
+          onChange={(amount) => update({ amount })}
+          onBlur={() => touch('amount')}
+        />
+
+        <Field
+          label="Interest rate (per year)"
+          suffix="%"
+          inputMode="decimal"
+          value={values.rate}
+          error={visibleError('rate')}
+          onChange={(rate) => update({ rate })}
+          onBlur={() => touch('rate')}
+        />
+
+        <Field
+          label="Loan tenure"
+          inputMode="numeric"
+          value={values.tenure}
+          error={visibleError('tenure')}
+          onChange={(tenure) => update({ tenure })}
+          onBlur={() => touch('tenure')}
+          trailing={
+            <select
+              className="emi-unit"
+              aria-label="Tenure unit"
+              value={values.unit}
+              onChange={(e) => {
+                update({ unit: e.target.value as TenureUnit })
+                // The same number can be valid in one unit and not the other
+                // (60 months vs 60 years), so surface that straight away.
+                touch('tenure')
+              }}
+            >
+              <option value="years">Years</option>
+              <option value="months">Months</option>
+            </select>
+          }
+        />
+
+        <button type="button" className="emi-reset" onClick={reset}>
+          Reset
+        </button>
+      </form>
+
+      <section className="emi-results" aria-labelledby="emi-results-title" aria-live="polite" aria-atomic="true">
+        <h2 id="emi-results-title">Your EMI</h2>
+
+        {outcome === null || !validation.ok ? (
+          <p className="emi-placeholder">Enter valid loan details to see your EMI.</p>
+        ) : (
+          <>
+            <p className="emi-headline">
+              <span className="emi-headline-label">Monthly EMI</span>
+              <strong className="emi-headline-value">{formatCurrency(outcome.emi)}</strong>
+            </p>
+
+            <dl className="emi-breakdown">
+              <Row term="Principal amount" detail={formatCurrency(validation.value.principal)} />
+              <Row term="Total interest" detail={formatCurrency(outcome.totalInterest)} />
+              <Row term="Total payment" detail={formatCurrency(outcome.totalPayment)} />
+            </dl>
+
+            <div className="emi-split" aria-hidden="true">
+              <span className="emi-split-principal" style={{ width: `${100 - interestShare}%` }} />
+              <span className="emi-split-interest" style={{ width: `${interestShare}%` }} />
+            </div>
+            <p className="emi-split-legend">
+              Principal {100 - interestShare}% · Interest {interestShare}%
+            </p>
+          </>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function Row({ term, detail }: { term: string; detail: string }) {
+  return (
+    <div className="emi-row">
+      <dt>{term}</dt>
+      <dd>{detail}</dd>
+    </div>
+  )
+}
+
+interface FieldProps {
+  label: string
+  value: string
+  inputMode: 'decimal' | 'numeric'
+  error: string | undefined
+  hint?: string | undefined
+  prefix?: string
+  suffix?: string
+  /** Extra control rendered after the input, e.g. a unit select. */
+  trailing?: ReactNode
+  onChange: (value: string) => void
+  onBlur: () => void
+}
+
+function Field({ label, value, inputMode, error, hint, prefix, suffix, trailing, onChange, onBlur }: FieldProps) {
+  const id = useId()
+  const errorId = `${id}-error`
+  const hintId = `${id}-hint`
+  // Point assistive tech at whichever messages are currently on screen.
+  const describedBy = [error ? errorId : null, hint && !error ? hintId : null].filter(Boolean).join(' ')
+
+  return (
+    <div className="emi-field">
+      <label htmlFor={id}>{label}</label>
+      <div className={`emi-control${error ? ' emi-control-invalid' : ''}`}>
+        {prefix ? <span className="emi-affix" aria-hidden="true">{prefix}</span> : null}
+        <input
+          id={id}
+          type="text"
+          inputMode={inputMode}
+          autoComplete="off"
+          spellCheck={false}
+          value={value}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={describedBy || undefined}
+          onChange={(e) => onChange(e.target.value)}
+          onBlur={onBlur}
+        />
+        {suffix ? <span className="emi-affix" aria-hidden="true">{suffix}</span> : null}
+        {trailing}
+      </div>
+      {error ? (
+        <p id={errorId} className="emi-error">
+          {error}
+        </p>
+      ) : hint ? (
+        <p id={hintId} className="emi-hint">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  )
+}

@@ -1,0 +1,33 @@
+:root {
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: Canvas;
+  color: CanvasText;
+}
+
+.page {
+  padding: 2rem 1rem 3rem;
+}
+
+.page h1 {
+  max-width: 56rem;
+  margin: 0 auto 0.25rem;
+  font-size: 1.75rem;
+}
+
+.page-intro {
+  max-width: 56rem;
+  margin: 0 auto 1.5rem;
+  opacity: 0.75;
+}
