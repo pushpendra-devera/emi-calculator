@@ -45,3 +45,7 @@ import { EmiCalculator } from './EmiCalculator'
 ## Tests
 
 `npm test` covers the maths (checked against an exact-arithmetic reference, plus edge cases), validation (every boundary, malformed and hostile input), the component (through labels and roles), property-based checks over random inputs, and accessibility (axe-core plus WCAG contrast computed from the stylesheet). `npm run e2e` adds a few real-browser checks that jsdom cannot make: no sideways overflow at 320 px, Reset working with a real mouse click, Enter not reloading the page, and visible focus rings. Details are in the design notes.
+
+## AI assistance
+
+Implemented with AI assistance (Claude Code), then reviewed and tested by me.
