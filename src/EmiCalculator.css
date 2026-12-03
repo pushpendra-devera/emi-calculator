@@ -282,3 +282,15 @@
 .emi-swatch-interest {
   background: var(--emi-bar-interest);
 }
+
+/* Windows high-contrast mode replaces every background colour, which blanked the
+   bar and its colour key (the legend text still carried the numbers). Keep our
+   colours on just those shapes and outline them in the forced text colour, so
+   they stay visible on whatever canvas the user has chosen. */
+@media (forced-colors: active) {
+  .emi-split > span,
+  .emi-swatch {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+}
