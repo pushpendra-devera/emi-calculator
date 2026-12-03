@@ -4,15 +4,33 @@ import { calculateEmi } from './lib/emi'
 import { formatCurrency, formatCurrencyExact } from './lib/format'
 import { parseAmount, validate } from './lib/validate'
 import type { FieldErrors, FieldName, RawInputs, TenureUnit } from './lib/validate'
+import { useDebouncedValue } from './useDebouncedValue'
 import './EmiCalculator.css'
 
 const DEFAULT_VALUES: RawInputs = { amount: '1000000', rate: '10', tenure: '5', unit: 'years' }
+
+/** How long the result must sit still before a screen reader is told about it. */
+const ANNOUNCE_AFTER_MS = 600
+
+/** Short names for announcing an error away from its field ("Loan amount: Enter a loan amount."). */
+const FIELD_NAMES: Record<FieldName, string> = {
+  amount: 'Loan amount',
+  rate: 'Interest rate',
+  tenure: 'Loan tenure',
+}
+const FIELD_ORDER: FieldName[] = ['amount', 'rate', 'tenure']
 
 /** Any field may be omitted, or passed as `undefined`, to mean "use the default". */
 export type InitialValues = { [K in keyof RawInputs]?: RawInputs[K] | undefined }
 
 export interface EmiCalculatorProps {
-  /** Pre-fill any of the inputs. Reset returns to these values. */
+  /**
+   * Pre-fill any of the inputs. Reset returns to these values.
+   *
+   * Read once, when the component mounts, like an input's `defaultValue`:
+   * changing it later does nothing. To start over with different values, give
+   * the component a new `key`.
+   */
   initialValues?: InitialValues | undefined
 }
 
@@ -32,32 +50,59 @@ function withDefaults(initial: InitialValues | undefined): RawInputs {
 }
 
 export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
-  const startValues = withDefaults(initialValues)
+  const [startValues] = useState(() => withDefaults(initialValues))
 
   const [values, setValues] = useState<RawInputs>(startValues)
-  // An error only appears once the user has left that field, so we never
-  // shout at someone halfway through typing "1000000".
+  // Once the user has left a field, its error shows from then on, and updates as
+  // they edit it. Before that we never shout at someone halfway through typing
+  // "1000000".
   const [touched, setTouched] = useState<Partial<Record<FieldName, boolean>>>({})
+  // Nothing is announced to screen readers until the user has done something.
+  const [interacted, setInteracted] = useState(false)
 
   const validation = validate(values)
   const errors: FieldErrors = validation.ok ? {} : validation.errors
   const visibleError = (field: FieldName) => (touched[field] ? errors[field] : undefined)
-  const outcome = validation.ok ? calculateEmi(validation.value) : null
+  const calculation = validation.ok
+    ? { input: validation.value, outcome: calculateEmi(validation.value) }
+    : null
   // The echo under the amount depends on the amount alone: clearing the rate must
   // not make it vanish and shift the form.
   const principal = parseAmount(values.amount)
 
-  const update = (patch: Partial<RawInputs>) => setValues((v) => ({ ...v, ...patch }))
-  const touch = (field: FieldName) => setTouched((t) => ({ ...t, [field]: true }))
+  const update = (patch: Partial<RawInputs>) => {
+    setInteracted(true)
+    setValues((v) => ({ ...v, ...patch }))
+  }
+  const touch = (field: FieldName) => {
+    setInteracted(true)
+    setTouched((t) => ({ ...t, [field]: true }))
+  }
 
   const reset = () => {
+    setInteracted(true)
     setValues(startValues)
     setTouched({})
   }
 
-  const interestShare =
-    outcome === null ? 0 : Math.round((outcome.totalInterest / outcome.totalPayment) * 100)
+  const interestShare = calculation
+    ? Math.round((calculation.outcome.totalInterest / calculation.outcome.totalPayment) * 100)
+    : 0
   const principalShare = 100 - interestShare
+
+  // What a screen reader is told: the first visible error, otherwise the EMI, as
+  // one short sentence, and only once typing has paused. Announcing the whole
+  // results card on every keystroke (about 20 words, several times per number)
+  // was far too much.
+  const firstErrorField = FIELD_ORDER.find((field) => visibleError(field))
+  const message = !interacted
+    ? ''
+    : firstErrorField
+      ? `${FIELD_NAMES[firstErrorField]}: ${visibleError(firstErrorField)}`
+      : calculation
+        ? `Monthly EMI ${formatCurrency(calculation.outcome.emi)}`
+        : ''
+  const announcement = useDebouncedValue(message, ANNOUNCE_AFTER_MS)
 
   return (
     <div className="emi">
@@ -128,27 +173,20 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
         </button>
       </form>
 
-      <section
-        className="emi-results"
-        aria-labelledby="emi-results-title"
-        aria-live="polite"
-        aria-atomic="true"
-      >
+      <section className="emi-results" aria-labelledby="emi-results-title">
         <h2 id="emi-results-title">Your EMI</h2>
 
-        {outcome === null || !validation.ok ? (
-          <p className="emi-placeholder">Enter valid loan details to see your EMI.</p>
-        ) : (
+        {calculation ? (
           <>
             <p className="emi-headline">
               <span className="emi-headline-label">Monthly EMI</span>
-              <strong className="emi-headline-value">{formatCurrency(outcome.emi)}</strong>
+              <strong className="emi-headline-value">{formatCurrency(calculation.outcome.emi)}</strong>
             </p>
 
             <dl className="emi-breakdown">
-              <Row term="Principal amount" detail={formatCurrencyExact(validation.value.principal)} />
-              <Row term="Total interest" detail={formatCurrency(outcome.totalInterest)} />
-              <Row term="Total payment" detail={formatCurrency(outcome.totalPayment)} />
+              <Row term="Principal amount" detail={formatCurrencyExact(calculation.input.principal)} />
+              <Row term="Total interest" detail={formatCurrency(calculation.outcome.totalInterest)} />
+              <Row term="Total payment" detail={formatCurrency(calculation.outcome.totalPayment)} />
             </dl>
 
             {/* The bar is decorative; the legend below carries the same numbers as text. */}
@@ -172,8 +210,15 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
               </li>
             </ul>
           </>
+        ) : (
+          <p className="emi-placeholder">Enter valid loan details to see your EMI.</p>
         )}
       </section>
+
+      {/* Present from the start (live regions must exist before their text changes)
+          and empty until the user has done something. <output> is the semantic
+          element for a status region: implicitly role="status", so polite. */}
+      <output className="emi-sr-only">{announcement}</output>
     </div>
   )
 }

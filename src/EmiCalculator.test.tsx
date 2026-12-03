@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { EmiCalculator } from './EmiCalculator'
 
 const amount = () => screen.getByLabelText('Loan amount')
@@ -285,10 +285,187 @@ describe('<EmiCalculator />', () => {
     })
   })
 
-  it('exposes the results as a labelled live region', () => {
-    render(<EmiCalculator />)
-    const region = screen.getByRole('region', { name: 'Your EMI' })
-    expect(region).toHaveAttribute('aria-live', 'polite')
-    expect(within(region).getByText('Monthly EMI')).toBeInTheDocument()
+  describe('screen-reader announcements', () => {
+    // Collects every distinct text the status region takes, in order.
+    function watchAnnouncements() {
+      const status = screen.getByRole('status')
+      const heard: string[] = []
+      const observer = new MutationObserver(() => {
+        if (status.textContent) heard.push(status.textContent)
+      })
+      observer.observe(status, { childList: true, characterData: true, subtree: true })
+      return { status, heard, stop: () => observer.disconnect() }
+    }
+
+    it('the results card is a labelled region but is NOT itself a live region', () => {
+      render(<EmiCalculator />)
+      const region = screen.getByRole('region', { name: 'Your EMI' })
+      expect(region).not.toHaveAttribute('aria-live')
+      expect(region).not.toHaveAttribute('aria-atomic')
+      expect(within(region).getByText('Monthly EMI')).toBeInTheDocument()
+    })
+
+    it('a separate polite status region exists from the start, and is empty', () => {
+      render(<EmiCalculator />)
+      const status = screen.getByRole('status')
+      expect(status).toBeEmptyDOMElement()
+      expect(status).toBeInTheDocument()
+    })
+
+    it('says nothing on load, before the user has done anything', () => {
+      vi.useFakeTimers()
+      try {
+        render(<EmiCalculator />)
+        act(() => {
+          vi.advanceTimersByTime(5_000)
+        })
+        expect(screen.getByRole('status')).toBeEmptyDOMElement()
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('typing a whole number produces ONE short announcement, not one per keystroke', async () => {
+      const user = userEvent.setup()
+      render(<EmiCalculator />)
+      const { status, heard, stop } = watchAnnouncements()
+
+      await user.clear(amount())
+      await user.type(amount(), '2500000') // seven keystrokes
+
+      await waitFor(() => expect(status).toHaveTextContent('Monthly EMI'), { timeout: 3_000 })
+      // Give any stray late announcement a chance to show up before we count.
+      await new Promise((resolve) => setTimeout(resolve, 900))
+      stop()
+
+      expect(heard).toEqual(['Monthly EMI ₹53,118'])
+      expect(heard[0]!.split(/\s+/).length).toBeLessThanOrEqual(4) // "Monthly EMI ₹53,118"
+    })
+
+    it('announces the first visible error with the field name, once the field is left', async () => {
+      const user = userEvent.setup()
+      render(<EmiCalculator />)
+
+      await replace(amount(), '')
+      await user.tab()
+
+      await waitFor(
+        () => expect(screen.getByRole('status')).toHaveTextContent('Loan amount: Enter a loan amount.'),
+        {
+          timeout: 3_000,
+        },
+      )
+    })
+
+    it('does not announce an error for a field the user has not left yet', async () => {
+      render(<EmiCalculator />)
+      const { heard, stop } = watchAnnouncements()
+      await replace(rate(), '') // still focused: no error is showing
+      await new Promise((resolve) => setTimeout(resolve, 900))
+      stop()
+      expect(heard).toEqual([])
+    })
+
+    it('announces the EMI again after Reset, as confirmation', async () => {
+      const user = userEvent.setup()
+      render(<EmiCalculator />)
+      await replace(amount(), '2500000')
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('₹53,118'), { timeout: 3_000 })
+
+      await user.click(screen.getByRole('button', { name: 'Reset' }))
+
+      await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Monthly EMI ₹21,247'), {
+        timeout: 3_000,
+      })
+    })
+  })
+
+  describe('errors and the touched state', () => {
+    it('once a field has been left, its error follows every later edit (documented behaviour)', async () => {
+      const user = userEvent.setup()
+      render(<EmiCalculator />)
+
+      await user.click(amount())
+      await user.tab() // leave the (valid) amount: it is now "touched"
+      await user.click(amount())
+      await user.clear(amount())
+
+      expect(screen.getByText('Enter a loan amount.')).toBeInTheDocument() // shown while still typing
+    })
+
+    it('Reset forgets which fields were touched: no error while typing afterwards', async () => {
+      const user = userEvent.setup()
+      render(<EmiCalculator />)
+      await replace(amount(), '5')
+      await user.tab() // error now showing for the amount
+      expect(screen.getByText(/Loan amount must be between/)).toBeInTheDocument()
+
+      await user.click(screen.getByRole('button', { name: 'Reset' }))
+      await replace(amount(), '5') // typing the same bad value again
+
+      expect(screen.queryByText(/Loan amount must be between/)).not.toBeInTheDocument()
+    })
+
+    it('reports rate and tenure errors together even when the amount is valid', async () => {
+      const user = userEvent.setup()
+      render(<EmiCalculator />)
+      await replace(rate(), 'abc')
+      await user.tab()
+      await replace(tenure(), 'x')
+      await user.tab()
+
+      expect(amount()).toBeValid()
+      expect(rate()).toBeInvalid()
+      expect(tenure()).toBeInvalid()
+      expect(screen.getAllByText('Enter a valid number.')).toHaveLength(2)
+    })
+  })
+
+  describe('the form', () => {
+    it('submitting (Enter in a field) is cancelled, so the page never reloads', () => {
+      render(<EmiCalculator />)
+      const form = screen.getByRole('form', { name: 'Loan details' })
+      // fireEvent returns false when preventDefault() was called.
+      expect(fireEvent.submit(form)).toBe(false)
+    })
+
+    it('the decorative bar is hidden from assistive technology; the legend is not', () => {
+      const { container } = render(<EmiCalculator />)
+      expect(container.querySelector('.emi-split')).toHaveAttribute('aria-hidden', 'true')
+      expect(screen.getByText('Principal 78%')).toBeVisible()
+    })
+
+    it('"8.5 %" (a space before the percent sign) is accepted in the rate field', async () => {
+      render(<EmiCalculator />)
+      await replace(rate(), '8.5 %')
+      expect(rate()).toBeValid()
+    })
+
+    it('a grouped amount with a trailing point ("1,000.") is accepted', async () => {
+      render(<EmiCalculator />)
+      await replace(amount(), '1,000.')
+      expect(amount()).toBeValid()
+    })
+  })
+
+  describe('initialValues is read once, at mount', () => {
+    it('changing the prop later does not move the inputs, and Reset returns to the original values', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<EmiCalculator initialValues={{ amount: '300000' }} />)
+      expect(amount()).toHaveValue('300000')
+
+      rerender(<EmiCalculator initialValues={{ amount: '900000' }} />)
+      expect(amount()).toHaveValue('300000') // not follow the new prop
+
+      await replace(amount(), '1234567')
+      await user.click(screen.getByRole('button', { name: 'Reset' }))
+      expect(amount()).toHaveValue('300000') // the values it started with, not the new prop
+    })
+
+    it('a new key starts over with the new values', () => {
+      const { rerender } = render(<EmiCalculator key="a" initialValues={{ amount: '300000' }} />)
+      rerender(<EmiCalculator key="b" initialValues={{ amount: '900000' }} />)
+      expect(amount()).toHaveValue('900000')
+    })
   })
 })
