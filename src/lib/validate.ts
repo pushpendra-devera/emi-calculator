@@ -91,7 +91,7 @@ export function validate(raw: RawInputs): ValidationResult {
   const amount = readField(raw.amount, {
     ...LIMITS.amount,
     required: 'Enter a loan amount.',
-    groupingError: 'Check the commas: write 10,00,000 or 1,000,000 (or no commas).',
+    groupingError: 'Check the commas. Use 10,00,000, 1,000,000, or no commas.',
     outOfRange: `Loan amount must be between ${formatCurrency(LIMITS.amount.min)} and ${formatCurrency(LIMITS.amount.max)}.`,
   })
   const rate = readField(raw.rate, {

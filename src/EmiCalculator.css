@@ -1,13 +1,17 @@
 .emi {
   --emi-bg: #ffffff;
   --emi-surface: #f4f6fb;
-  --emi-border: #c9d0de;
+  --emi-border: #c9d0de; /* decorative: card outlines, dividers */
+  /* Input outlines must reach 3:1 against what they sit on (WCAG 1.4.11). */
+  --emi-field-border: #7a8499;
   --emi-text: #14181f;
   --emi-muted: #4d5666;
   --emi-accent: #2447c9;
   --emi-accent-soft: #e4eafb;
   --emi-error: #b42318;
-  --emi-interest: #e8912d;
+  /* Chart colours, each >= 3:1 against the card surface. */
+  --emi-bar-principal: #2447c9;
+  --emi-bar-interest: #c2610c;
 
   display: grid;
   /* minmax(0, ...) lets the columns shrink below the inputs' intrinsic width;
@@ -24,11 +28,14 @@
     --emi-bg: #12151c;
     --emi-surface: #1b2030;
     --emi-border: #3a4256;
+    --emi-field-border: #6c7690;
     --emi-text: #eef1f7;
     --emi-muted: #aab3c5;
     --emi-accent: #8fa8ff;
     --emi-accent-soft: #232b45;
     --emi-error: #ff8a80;
+    --emi-bar-principal: #8fa8ff;
+    --emi-bar-interest: #ffa94d;
   }
 }
 
@@ -70,7 +77,7 @@
   gap: 0.5rem;
   padding: 0 0.75rem;
   background: var(--emi-bg);
-  border: 1px solid var(--emi-border);
+  border: 1px solid var(--emi-field-border);
   border-radius: 0.5rem;
 }
 
@@ -108,7 +115,7 @@
   color: inherit;
   background: transparent;
   border: 0;
-  border-left: 1px solid var(--emi-border);
+  border-left: 1px solid var(--emi-field-border);
   border-radius: 0;
 }
 
@@ -198,24 +205,55 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* No track behind the segments: each one is judged against the card itself,
+   and the gap keeps the two apart even where their colours are close. */
 .emi-split {
   display: flex;
+  gap: 3px;
   height: 0.75rem;
-  overflow: hidden;
+}
+
+.emi-split > span {
+  flex-basis: 0; /* width comes from flex-grow = the percentage */
+  min-width: 4px;
   border-radius: 999px;
-  background: var(--emi-border);
 }
 
 .emi-split-principal {
-  background: var(--emi-accent);
+  background: var(--emi-bar-principal);
 }
 
 .emi-split-interest {
-  background: var(--emi-interest);
+  background: var(--emi-bar-interest);
 }
 
-.emi-split-legend {
+.emi-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
   margin: 0;
+  padding: 0;
+  list-style: none;
   font-size: 0.875rem;
   color: var(--emi-muted);
+}
+
+.emi-legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.emi-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 999px;
+}
+
+.emi-swatch-principal {
+  background: var(--emi-bar-principal);
+}
+
+.emi-swatch-interest {
+  background: var(--emi-bar-interest);
 }

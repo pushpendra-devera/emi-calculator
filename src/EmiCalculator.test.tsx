@@ -31,6 +31,10 @@ describe('<EmiCalculator />', () => {
     expect(breakdown('Principal amount')).toHaveTextContent('₹10,00,000')
     expect(breakdown('Total interest')).toHaveTextContent('₹2,74,823')
     expect(breakdown('Total payment')).toHaveTextContent('₹12,74,823')
+
+    // The legend carries the split as text (the bar itself is decorative).
+    expect(screen.getByText('Principal 78%')).toBeInTheDocument()
+    expect(screen.getByText('Interest 22%')).toBeInTheDocument()
   })
 
   it('recalculates as the user types', async () => {
@@ -55,7 +59,8 @@ describe('<EmiCalculator />', () => {
 
     expect(headlineEmi()).toHaveTextContent('₹10,000')
     expect(breakdown('Total interest')).toHaveTextContent('₹0')
-    expect(screen.getByText('Principal 100% · Interest 0%')).toBeInTheDocument()
+    expect(screen.getByText('Principal 100%')).toBeInTheDocument()
+    expect(screen.getByText('Interest 0%')).toBeInTheDocument()
   })
 
   describe('validation', () => {

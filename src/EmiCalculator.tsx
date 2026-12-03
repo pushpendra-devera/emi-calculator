@@ -51,6 +51,7 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
 
   const interestShare =
     outcome === null ? 0 : Math.round((outcome.totalInterest / outcome.totalPayment) * 100)
+  const principalShare = 100 - interestShare
 
   return (
     <div className="emi">
@@ -130,13 +131,21 @@ export function EmiCalculator({ initialValues }: EmiCalculatorProps) {
               <Row term="Total payment" detail={formatCurrency(outcome.totalPayment)} />
             </dl>
 
+            {/* The bar is decorative; the legend below carries the same numbers as text. */}
             <div className="emi-split" aria-hidden="true">
-              <span className="emi-split-principal" style={{ width: `${100 - interestShare}%` }} />
-              <span className="emi-split-interest" style={{ width: `${interestShare}%` }} />
+              {principalShare > 0 ? <span className="emi-split-principal" style={{ flexGrow: principalShare }} /> : null}
+              {interestShare > 0 ? <span className="emi-split-interest" style={{ flexGrow: interestShare }} /> : null}
             </div>
-            <p className="emi-split-legend">
-              Principal {100 - interestShare}% · Interest {interestShare}%
-            </p>
+            <ul className="emi-legend" role="list">
+              <li>
+                <span className="emi-swatch emi-swatch-principal" aria-hidden="true" />
+                Principal {principalShare}%
+              </li>
+              <li>
+                <span className="emi-swatch emi-swatch-interest" aria-hidden="true" />
+                Interest {interestShare}%
+              </li>
+            </ul>
           </>
         )}
       </section>
